@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Healthcare Licensing & Implementation Cost Calculator</title>
+  <style>
+    :root{
+      --brand:#ff6a00; /* Ten X Africa Orange */
+      --bg:#ffffff; --panel:#ffffff; --text:#111827; --muted:#6b7280;
+      --accent:var(--brand); --accent-2:#ffac70; --ok:#16a34a; --warn:#f59e0b; --err:#ef4444;
+      --border:#e5e7eb; --chip:#fff7f0;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font:16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji"; color:var(--text); background:var(--bg);}
+    .wrap{max-width:1100px; margin:32px auto; padding:0 16px}
+    header{display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px}
+    h1{font-size:22px; margin:0; letter-spacing:0.2px}
+    .card{background:var(--panel); border:1px solid var(--border); border-radius:16px; box-shadow:0 6px 22px rgba(0,0,0,.06)}
+    .tabs{display:flex; border-bottom:1px solid var(--border); padding:6px}
+    .tab{appearance:none; background:#fff; color:var(--muted); border:1px solid var(--border); padding:12px 14px; border-radius:12px; cursor:pointer; margin:6px 6px 0 0; font-weight:600}
+    .tab:hover{border-color:rgba(255,106,0,.35)}
+    .tab[aria-selected="true"]{color:var(--accent); background:var(--chip); border-color:rgba(255,106,0,.35)}
+    .content{padding:18px}
+    .grid{display:grid; gap:14px}
+    @media(min-width:800px){.grid{grid-template-columns:1.2fr 1fr}}
+    .panel{background:#fff; border:1px solid var(--border); border-radius:14px; padding:16px}
+    .panel h3{margin:0 0 10px 0; font-size:16px}
+    label{display:block; font-size:13px; color:#374151; margin-bottom:6px}
+    input[type="number"], input[type="text"], select{width:100%; padding:10px 12px; border-radius:10px; background:#fff; border:1px solid #d1d5db; color:var(--text)}
+    input:focus, select:focus{outline:2px solid rgba(255,106,0,.25); outline-offset:1px; border-color:var(--accent)}
+    .row{display:grid; gap:12px; align-items:end}
+    @media(min-width:700px){.row{grid-template-columns:repeat(2, minmax(260px,1fr))}}
+    @media(max-width:699px){.row{grid-template-columns:1fr}}
+    /* Make fields stack consistently and line up inputs along the bottom */
+    .row > div{display:flex; flex-direction:column; gap:6px}
+    .row > div .help{min-height:18px}
+    .btns{display:flex; gap:10px; flex-wrap:wrap; margin-top:8px}
+    .btn{appearance:none; border:1px solid var(--border); background:#fff; color:var(--text); padding:10px 12px; border-radius:12px; cursor:pointer; font-weight:600}
+    .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
+    .btn.ghost{background:transparent; color:var(--accent); border-color:rgba(255,106,0,.35)}
+    .help{font-size:12px; color:#6b7280}
+    .split{display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center}
+    .money{font-variant-numeric:tabular-nums; font-feature-settings:"tnum";}
+    .stack{display:flex; flex-direction:column; gap:8px}
+    .totals{display:grid; gap:10px}
+    .line{display:flex; align-items:center; justify-content:space-between; border-bottom:1px dashed #e5e7eb; padding:6px 0}
+    .line .label{color:#374151}
+    .line .value{font-weight:700}
+    .badge{display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:4px 8px; border-radius:999px; background:#fff; border:1px solid rgba(255,106,0,.25)}
+    .hr{height:1px; background:var(--border); margin:10px 0}
+    .chips{display:flex; gap:6px; flex-wrap:wrap}
+    .chip{padding:6px 10px; border-radius:999px; background:var(--chip); border:1px solid rgba(255,106,0,.25); font-size:12px}
+    details{background:#fff; border:1px solid var(--border); padding:10px 12px; border-radius:10px}
+    summary{cursor:pointer; font-weight:700}
+    .warn{color:var(--warn)}
+    .ok{color:var(--ok)}
+    /* Ensure hidden attribute actually hides elements across all browsers/resets */
+    [hidden]{display:none !important;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Healthcare Licensing & Implementation Cost Calculator</h1>
+      <div class="chips">
+        <span class="chip">Currency: USD</span>
+        <span class="chip">AMC: 20% (yrs 2–6)</span>
+        <span class="chip">SaaS charges are annual</span>
+      </div>
+    </header>
+
+    <div class="card" id="app">
+      <div class="tabs" role="tablist" aria-label="Entity Type">
+        <button class="tab" data-tab="clinics" role="tab" aria-selected="true">Clinics</button>
+        <button class="tab" data-tab="centers" role="tab" aria-selected="false">Medical Centres</button>
+        <button class="tab" data-tab="hospitals" role="tab" aria-selected="false">Hospitals</button>
+      </div>
+
+      <!-- CONTENT -->
+      <div class="content">
+        <!-- CLINICS -->
+        <section id="tab-clinics" class="grid">
+          <div class="panel">
+            <h3>Inputs — Clinics</h3>
+            <div class="stack">
+              <div>
+                <label>Number of clinics (sold in clusters of 25)</label>
+                <input type="number" id="clinics_count" min="1" step="1" value="25"/>
+                <div class="help">Clusters = ceil(n / 25)</div>
+              </div>
+              <div class="row">
+                <div>
+                  <label>Commercial Model</label>
+                  <select id="clinics_model">
+                    <option value="perpetual">Perpetual + AMC</option>
+                    <option value="saas">SaaS (Annual Subscription)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Include OOP estimate per cluster?</label>
+                  <select id="clinics_oop_toggle">
+                    <option value="yes" selected>Yes (10,000 per cluster)</option>
+                    <option value="no">No</option>
+                  </select>
+                </div>
+              </div>
+              <details>
+                <summary>Rates (from pricing sheet)</summary>
+                <div class="stack help">
+                  <div>Perpetual: <strong>$54,000</strong> license per 25-clinic cluster (Yr 1); AMC <strong>$10,800</strong>/cluster/yr (yrs 2–6).</div>
+                  <div>SaaS: <strong>$22,500</strong> per cluster per year.</div>
+                  <div>Implementation: First cluster <strong>$50,000</strong>; Subsequent cluster <strong>$32,500</strong>. OOP est. <strong>$10,000</strong>/cluster.</div>
+                </div>
+              </details>
+              <div class="btns">
+                <button class="btn primary" onclick="calcClinics()">Calculate</button>
+                <button class="btn ghost" onclick="resetClinics()">Reset</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Breakdown — Clinics</h3>
+            <div id="clinics_breakdown" class="totals help">Enter inputs and click Calculate.</div>
+          </div>
+        </section>
+
+        <!-- MEDICAL CENTRES -->
+        <section id="tab-centers" class="grid" hidden>
+          <div class="panel">
+            <h3>Inputs — Medical Centres</h3>
+            <div class="stack">
+              <div class="row">
+                <div>
+                  <label>Number of centres (sold in clusters of 10)</label>
+                  <input type="number" id="centers_count" min="1" step="1" value="10"/>
+                  <div class="help">Clusters = ceil(n / 10)</div>
+                </div>
+                <div>
+                  <label>Avg beds per centre (max 30)</label>
+                  <input type="number" id="centers_beds_per" min="1" max="30" step="1" value="30"/>
+                </div>
+              </div>
+              <div class="row">
+                <div>
+                  <label>Commercial Model</label>
+                  <select id="centers_model">
+                    <option value="perpetual">Perpetual + AMC</option>
+                    <option value="saas">SaaS (Annual Subscription)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Include OOP estimate per cluster?</label>
+                  <select id="centers_oop_toggle">
+                    <option value="yes" selected>Yes (30,000 per cluster)</option>
+                    <option value="no">No</option>
+                  </select>
+                </div>
+              </div>
+              <details>
+                <summary>Rates (from pricing sheet)</summary>
+                <div class="stack help">
+                  <div>Perpetual: <strong>$660</strong> per bed (Yr 1); AMC <strong>20%</strong> of license per year (yrs 2–6).</div>
+                  <div>SaaS: <strong>$275</strong> per bed per <em>year</em> (implied by $82,500 for 300 beds).</div>
+                  <div>Implementation: First 10 centres <strong>$250,000</strong>; Next cluster <strong>$162,500</strong>; Subsequent cluster <strong>$112,500</strong>. OOP est. <strong>$30,000</strong>/cluster.</div>
+                </div>
+              </details>
+              <div class="btns">
+                <button class="btn primary" onclick="calcCenters()">Calculate</button>
+                <button class="btn ghost" onclick="resetCenters()">Reset</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Breakdown — Medical Centres</h3>
+            <div id="centers_breakdown" class="totals help">Enter inputs and click Calculate.</div>
+          </div>
+        </section>
+
+        <!-- HOSPITALS -->
+        <section id="tab-hospitals" class="grid" hidden>
+          <div class="panel">
+            <h3>Inputs — Hospitals</h3>
+            <div class="stack">
+              <div class="row">
+                <div>
+                  <label>Number of hospitals</label>
+                  <input type="number" id="hosp_count" min="1" step="1" value="1"/>
+                  <div class="help">&nbsp;</div>
+                </div>
+                <div>
+                  <label>Beds per hospital (comma-separated for different sizes)</label>
+                  <input type="text" id="hosp_beds_list" value="1000"/>
+                  <div class="help">E.g. "120, 450, 900" — we will band per hospital.</div>
+                </div>
+              </div>
+              <div class="row">
+                <div>
+                  <label>Commercial Model</label>
+                  <select id="hosp_model">
+                    <option value="perpetual">Perpetual + AMC</option>
+                    <option value="saas">SaaS (Per-bed, per-month banded)</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Include OOP estimate per hospital?</label>
+                  <select id="hosp_oop_toggle">
+                    <option value="yes" selected>Yes (30,000 per hospital)</option>
+                    <option value="no">No</option>
+                  </select>
+                </div>
+              </div>
+              <details>
+                <summary>Rates (from pricing sheet)</summary>
+                <div class="stack help">
+                  <div>Perpetual: <strong>$397.727273</strong> per bed one-time; AMC <strong>20%</strong> per year (yrs 2–6).</div>
+                  <div>SaaS per bed <em>per month</em>: <strong>$25</strong> (&lt;100 beds), <strong>$20</strong> (100–499), <strong>$18</strong> (500–999), <strong>$15</strong> (≥1000).</div>
+                  <div>Implementation (per hospital index): 1st–2nd <strong>$350,000</strong>, 3rd–4th <strong>$227,500</strong>, 5th+ <strong>$157,500</strong>. OOP est. <strong>$30,000</strong>/hospital.</div>
+                </div>
+              </details>
+              <div class="btns">
+                <button class="btn primary" onclick="calcHospitals()">Calculate</button>
+                <button class="btn ghost" onclick="resetHospitals()">Reset</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Breakdown — Hospitals</h3>
+            <div id="hosp_breakdown" class="totals help">Enter inputs and click Calculate.</div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+<script>
+  // --- Utilities ---
+  const fmt = (n)=> `$${Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0})}`;
+  const ceilDiv = (a,b)=> Math.ceil(a/b);
+  const sum = (arr)=> arr.reduce((a,b)=> a + (Number(b)||0), 0);
+
+  // --- Tabs ---
+  const tabs = document.querySelectorAll('.tab');
+  function showTab(id){
+    document.querySelectorAll('section[id^="tab-"]').forEach(s=> s.hidden = true);
+    const active = document.getElementById(`tab-${id}`);
+    if(active) active.hidden = false;
+  }
+  tabs.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      tabs.forEach(b=> b.setAttribute('aria-selected','false'));
+      btn.setAttribute('aria-selected','true');
+      const id = btn.dataset.tab;
+      showTab(id);
+    })
+  });
+  // Initialize correct tab visibility on load in case CSS 'hidden' was ignored
+  const initiallySelected = document.querySelector('.tab[aria-selected="true"]').dataset.tab || 'clinics';
+  showTab(initiallySelected);
+
+  // --- PRICING TABLE (from workbook) ---
+  const PRICES = {
+    clinics: {
+      clusterSize: 25,
+      perpetual: { licensePerCluster: 54000, amcPerClusterPerYear: 10800 },
+      saas: { perClusterPerYear: 22500 },
+      impl: { firstCluster: 50000, subsequentCluster: 32500, oopPerCluster: 10000 }
+    },
+    centers: {
+      clusterSize: 10,
+      bedsCapPerCenter: 30,
+      perpetual: { perBed: 660, amcRate: 0.20 },
+      saas: { perBedPerYear: 275 }, // implied by 82,500 / 300 beds
+      impl: { firstCluster: 250000, nextCluster: 162500, subsequentCluster: 112500, oopPerCluster: 30000 }
+    },
+    hospitals: {
+      perpetual: { perBed: 397.727273, amcRate: 0.20 },
+      saasBands: [ // per bed per month
+        { min: 0,   max: 99,  rate: 25 },
+        { min: 100, max: 499, rate: 20 },
+        { min: 500, max: 999, rate: 18 },
+        { min: 1000,max: Infinity, rate: 15 }
+      ],
+      impl: { firstTwo: 350000, nextTwo: 227500, subsequent: 157500, oopPerHospital: 30000 }
+    }
+  };
+
+  // --- Clinics calc ---
+  function calcClinics(){
+    const n = Math.max(1, parseInt(document.getElementById('clinics_count').value||'1',10));
+    const model = document.getElementById('clinics_model').value;
+    const includeOOP = document.getElementById('clinics_oop_toggle').value === 'yes';
+
+    const clusters = ceilDiv(n, PRICES.clinics.clusterSize);
+    let yr1 = 0, yr2to6 = 0, impl = 0, oop = 0;
+
+    if(model === 'perpetual'){
+      yr1 = PRICES.clinics.perpetual.licensePerCluster * clusters;
+      yr2to6 = PRICES.clinics.perpetual.amcPerClusterPerYear * clusters; // per year
+    } else {
+      yr1 = PRICES.clinics.saas.perClusterPerYear * clusters; // annual subscription
+      yr2to6 = yr1; // same per year
+    }
+
+    // implementation
+    if(clusters >= 1){
+      impl += PRICES.clinics.impl.firstCluster;
+      if(clusters > 1){ impl += PRICES.clinics.impl.subsequentCluster * (clusters - 1); }
+    }
+    if(includeOOP){ oop = PRICES.clinics.impl.oopPerCluster * clusters; }
+
+    const total6yr = (yr1 + yr2to6*5) + impl + oop;
+
+    document.getElementById('clinics_breakdown').innerHTML = `
+      <div class="line"><span class="label">Clusters (25 clinics each)</span><span class="value">${clusters}</span></div>
+      <div class="line"><span class="label">Year 1 ${model==='perpetual'?'License/SaaS':''}</span><span class="value money">${fmt(yr1)}</span></div>
+      <div class="line"><span class="label">Years 2–6 ${model==='perpetual'?'AMC':''} (per year)</span><span class="value money">${fmt(yr2to6)}</span></div>
+      <div class="hr"></div>
+      <div class="line"><span class="label">Implementation (one-time)</span><span class="value money">${fmt(impl)}</span></div>
+      <div class="line"><span class="label">OOP estimate ${includeOOP?'' : '(excluded)'} </span><span class="value money">${fmt(oop)}</span></div>
+      <div class="hr"></div>
+      <div class="line"><span class="label">Total software over 6 years</span><span class="value money">${fmt(yr1 + yr2to6*5)}</span></div>
+      <div class="line"><span class="label">Grand total over 6 years (incl. impl & OOP)</span><span class="value money">${fmt(total6yr)}</span></div>
+    `;
+  }
+  function resetClinics(){
+    document.getElementById('clinics_count').value = 25;
+    document.getElementById('clinics_model').value = 'perpetual';
+    document.getElementById('clinics_oop_toggle').value = 'yes';
+    document.getElementById('clinics_breakdown').innerHTML = 'Enter inputs and click Calculate.';
+  }
+
+  // --- Centres calc ---
+  function implCentersForClusters(k){
+    // 1st cluster 250k, 2nd 162.5k, 3rd+ 112.5k
+    if(k<=0) return 0;
+    let total=0;
+    for(let i=1;i<=k;i++){
+      if(i===1) total+=PRICES.centers.impl.firstCluster;
+      else if(i===2) total+=PRICES.centers.impl.nextCluster;
+      else total+=PRICES.centers.impl.subsequentCluster;
+    }
+    return total;
+  }
+  function calcCenters(){
+    let n = Math.max(1, parseInt(document.getElementById('centers_count').value||'1',10));
+    const bedsPer = Math.min(PRICES.centers.bedsCapPerCenter, Math.max(1, parseInt(document.getElementById('centers_beds_per').value||'30',10)));
+    const model = document.getElementById('centers_model').value;
+    const includeOOP = document.getElementById('centers_oop_toggle').value === 'yes';
+
+    const clusters = ceilDiv(n, PRICES.centers.clusterSize);
+    const totalBeds = n * bedsPer;
+
+    let yr1 = 0, yr2to6 = 0, impl = 0, oop = 0;
+    if(model === 'perpetual'){
+      const license = PRICES.centers.perpetual.perBed * totalBeds;
+      yr1 = license;
+      yr2to6 = license * PRICES.centers.perpetual.amcRate; // per year AMC
+    } else {
+      yr1 = PRICES.centers.saas.perBedPerYear * totalBeds; // annual
+      yr2to6 = yr1; // same per year
+    }
+
+    impl = implCentersForClusters(clusters);
+    if(includeOOP){ oop = PRICES.centers.impl.oopPerCluster * clusters; }
+
+    const total6yr = (yr1 + yr2to6*5) + impl + oop;
+
+    document.getElementById('centers_breakdown').innerHTML = `
+      <div class="line"><span class="label">Clusters (10 centres each)</span><span class="value">${clusters}</span></div>
+      <div class="line"><span class="label">Total beds</span><span class="value">${totalBeds}</span></div>
+      <div class="line"><span class="label">Year 1 ${model==='perpetual'?'License':'SaaS (annual)'} </span><span class="value money">${fmt(yr1)}</span></div>
+      <div class="line"><span class="label">Years 2–6 ${model==='perpetual'?'AMC':'SaaS (annual)'} (per year)</span><span class="value money">${fmt(yr2to6)}</span></div>
+      <div class="hr"></div>
+      <div class="line"><span class="label">Implementation (one-time)</span><span class="value money">${fmt(impl)}</span></div>
+      <div class="line"><span class="label">OOP estimate ${includeOOP?'' : '(excluded)'} </span><span class="value money">${fmt(oop)}</span></div>
+      <div class="hr"></div>
+      <div class="line"><span class="label">Total software over 6 years</span><span class="value money">${fmt(yr1 + yr2to6*5)}</span></div>
+      <div class="line"><span class="label">Grand total over 6 years (incl. impl & OOP)</span><span class="value money">${fmt(total6yr)}</span></div>
+    `;
+  }
+  function resetCenters(){
+    document.getElementById('centers_count').value = 10;
+    document.getElementById('centers_beds_per').value = 30;
+    document.getElementById('centers_model').value = 'perpetual';
+    document.getElementById('centers_oop_toggle').value = 'yes';
+    document.getElementById('centers_breakdown').innerHTML = 'Enter inputs and click Calculate.';
+  }
+
+  // --- Hospitals calc ---
+  function bandRateForBeds(beds){
+    for(const band of PRICES.hospitals.saasBands){
+      if(beds >= band.min && beds <= band.max) return band.rate;
+      if(band.max === Infinity && beds >= band.min) return band.rate;
+    }
+    return PRICES.hospitals.saasBands[PRICES.hospitals.saasBands.length-1].rate;
+  }
+  function implForHospitalIndex(idx){
+    if(idx<=2) return PRICES.hospitals.impl.firstTwo; // 1st or 2nd
+    if(idx<=4) return PRICES.hospitals.impl.nextTwo;  // 3rd or 4th
+    return PRICES.hospitals.impl.subsequent;          // 5th+
+  }
+  function calcHospitals(){
+    const count = Math.max(1, parseInt(document.getElementById('hosp_count').value||'1',10));
+    const listRaw = document.getElementById('hosp_beds_list').value;
+    let beds = listRaw.split(',').map(s=> parseInt(s.trim(),10)).filter(n=> !isNaN(n) && n>0);
+    if(beds.length === 0){ beds = Array.from({length:count}, _=>1000); }
+    // Ensure list length equals count
+    if(beds.length < count){
+      const last = beds[beds.length-1] || 1000;
+      while(beds.length < count) beds.push(last);
+    } else if(beds.length > count){
+      beds = beds.slice(0, count);
+    }
+
+    const model = document.getElementById('hosp_model').value;
+    const includeOOP = document.getElementById('hosp_oop_toggle').value === 'yes';
+
+    let yr1 = 0, yr2to6 = 0, impl = 0, oop = 0; // software costs aggregated
+    const lines = [];
+
+    beds.forEach((b, i)=>{
+      let y1=0, y2=0, annual=0;
+      if(model==='perpetual'){
+        const lic = PRICES.hospitals.perpetual.perBed * b; // one-time
+        y1 = lic;
+        y2 = lic * PRICES.hospitals.perpetual.amcRate; // per year AMC
+        annual = y2;
+        lines.push(`<div class='line'><span class='label'>Hospital ${i+1} — Yr1 License (${b} beds)</span><span class='value money'>${fmt(lic)}</span></div>`);
+        lines.push(`<div class='line'><span class='label'>Hospital ${i+1} — AMC yrs 2–6 (per year)</span><span class='value money'>${fmt(y2)}</span></div>`);
+      } else {
+        const rate = bandRateForBeds(b);
+        const perYear = rate * b * 12; // per-bed per-month * 12
+        y1 = perYear; y2 = perYear; annual = perYear;
+        lines.push(`<div class='line'><span class='label'>Hospital ${i+1} — SaaS (annual) @ $${rate}/bed/mo × ${b} × 12</span><span class='value money'>${fmt(perYear)}</span></div>`);
+      }
+      yr1 += y1; yr2to6 += y2;
+
+      // Implementation per hospital index
+      const implFee = implForHospitalIndex(i+1);
+      impl += implFee;
+      lines.push(`<div class='line'><span class='label'>Hospital ${i+1} — Implementation (tiered)</span><span class='value money'>${fmt(implFee)}</span></div>`);
+    });
+
+    if(includeOOP){ oop = PRICES.hospitals.impl.oopPerHospital * count; }
+
+    const total6yr = (yr1 + yr2to6*5) + impl + oop;
+
+    document.getElementById('hosp_breakdown').innerHTML = `
+      ${lines.join('')}
+      <div class="hr"></div>
+      <div class="line"><span class="label">OOP estimate ${includeOOP?'' : '(excluded)'}</span><span class="value money">${fmt(oop)}</span></div>
+      <div class="hr"></div>
+      <div class="line"><span class="label">Total software over 6 years</span><span class="value money">${fmt(yr1 + yr2to6*5)}</span></div>
+      <div class="line"><span class="label">Grand total over 6 years (incl. impl & OOP)</span><span class="value money">${fmt(total6yr)}</span></div>
+    `;
+  }
+  function resetHospitals(){
+    document.getElementById('hosp_count').value = 1;
+    document.getElementById('hosp_beds_list').value = '1000';
+    document.getElementById('hosp_model').value = 'perpetual';
+    document.getElementById('hosp_oop_toggle').value = 'yes';
+    document.getElementById('hosp_breakdown').innerHTML = 'Enter inputs and click Calculate.';
+  }
+</script>
+</body>
+</html>
